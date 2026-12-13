@@ -47,6 +47,8 @@ import {
   DEFAULT_FOOTER,
   saveDefaultHeaderFooter,
   loadPrinterPrefs,
+  savePrinterPrefs,
+  mergePrinterPrefs,
   recordPrinterUsage,
   selectPreferredPrinter,
   sortPrintersByPreference,
@@ -1118,11 +1120,14 @@ export const PdfStudioModal: React.FC<{
   useEffect(() => {
     if (!open || !window.markDesktop?.getPrinters) return;
     let cancelled = false;
-    window.markDesktop
-      .getPrinters()
-      .then((list) => {
+    Promise.all([
+      window.markDesktop.getPrinters(),
+      window.markDesktop.getPrinterPrefs?.().catch(() => null) ?? Promise.resolve(null),
+    ])
+      .then(([list, mainPrefs]) => {
         if (cancelled || !Array.isArray(list)) return;
-        const prefs = loadPrinterPrefs();
+        const prefs = mergePrinterPrefs(loadPrinterPrefs(), mainPrefs);
+        savePrinterPrefs(prefs);
         const sorted = sortPrintersByPreference(list, prefs);
         setPrinters(sorted);
         const preferred = selectPreferredPrinter(sorted, prefs);
@@ -1279,6 +1284,7 @@ export const PdfStudioModal: React.FC<{
                   const next = e.target.value;
                   setSelectedPrinter(next);
                   recordPrinterUsage(next, false);
+                  window.markDesktop?.recordPrinterUsage?.(next, false).catch(() => {});
                 }}
               >
                 {printers.map((pr) => (

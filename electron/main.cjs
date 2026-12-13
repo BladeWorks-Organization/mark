@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, session, Menu, MenuItem } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { exec } = require('child_process');
+const { exec, execFile } = require('child_process');
 const { initOtaUpdater } = require('./otaUpdater.cjs');
 
 const devArg = process.argv.find((a) => a.startsWith('--dev-url='));
@@ -131,21 +131,136 @@ function createMainWindow() {
   });
 }
 
+function getPrinterPrefsPath() {
+  return path.join(app.getPath('userData'), 'printer-prefs.json');
+}
+
+function loadMainPrinterPrefs() {
+  try {
+    const p = getPrinterPrefsPath();
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+      const cleanCounts = {};
+      if (parsed && parsed.usageCounts && typeof parsed.usageCounts === 'object') {
+        for (const [name, entry] of Object.entries(parsed.usageCounts)) {
+          if (entry && typeof entry === 'object') {
+            cleanCounts[name] = {
+              count: typeof entry.count === 'number' && Number.isFinite(entry.count) ? Math.max(0, entry.count) : 0,
+              lastUsedAt:
+                typeof entry.lastUsedAt === 'number' && Number.isFinite(entry.lastUsedAt) ? entry.lastUsedAt : 0,
+            };
+          }
+        }
+      }
+      return {
+        lastUsedPrinter: typeof parsed?.lastUsedPrinter === 'string' ? parsed.lastUsedPrinter : undefined,
+        usageCounts: cleanCounts,
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { usageCounts: {} };
+}
+
+function saveMainPrinterPrefs(prefs) {
+  try {
+    fs.writeFileSync(getPrinterPrefsPath(), JSON.stringify(prefs, null, 2), 'utf8');
+  } catch {
+    // ignore
+  }
+}
+
+function recordMainPrinterUsage(printerName, incrementCount = true) {
+  const name = typeof printerName === 'string' ? printerName.trim() : '';
+  const prefs = loadMainPrinterPrefs();
+  if (!name) return prefs;
+  const prev = prefs.usageCounts[name] || { count: 0, lastUsedAt: 0 };
+  const next = {
+    lastUsedPrinter: name,
+    usageCounts: {
+      ...prefs.usageCounts,
+      [name]: {
+        count: prev.count + (incrementCount ? 1 : 0),
+        lastUsedAt: Date.now(),
+      },
+    },
+  };
+  saveMainPrinterPrefs(next);
+  return next;
+}
+
+function isVirtualPrinterName(name) {
+  return /(?:^|\b)(onenote|microsoft print to pdf|microsoft xps|fax|save as pdf|cups-pdf|adobe pdf|foxit.*pdf|cutepdf|pdf24)(?:\b|$)/i.test(
+    String(name || '')
+  );
+}
+
+function getOsDefaultPrinterName() {
+  return new Promise((resolve) => {
+    if (process.platform === 'win32') {
+      execFile(
+        'reg',
+        ['query', 'HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Windows', '/v', 'Device'],
+        { windowsHide: true, timeout: 1500 },
+        (err, stdout) => {
+          if (err || !stdout) {
+            resolve('');
+            return;
+          }
+          const match = String(stdout).match(/Device\s+REG_SZ\s+([^\r\n]+)/i);
+          if (match && match[1]) {
+            const name = match[1].split(',')[0].trim();
+            resolve(name);
+            return;
+          }
+          resolve('');
+        }
+      );
+      return;
+    }
+
+    execFile('lpstat', ['-d'], { timeout: 1500 }, (err, stdout) => {
+      if (err || !stdout) {
+        resolve('');
+        return;
+      }
+      const match = String(stdout).match(/destination:\s*(.+)$/im);
+      resolve(match && match[1] ? match[1].trim() : '');
+    });
+  });
+}
+
 // Native Desktop Print, Printer Enumeration, PDF Preview & Vector PDF Export
 ipcMain.handle('mark:get-printers', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || typeof win.webContents.getPrintersAsync !== 'function') return [];
   try {
-    const printers = await win.webContents.getPrintersAsync();
-    return printers.map((p) => ({
-      name: p.name,
-      displayName: p.displayName || p.name,
-      isDefault: Boolean(p.isDefault),
-      status: p.status,
-    }));
+    const [printers, osDefault] = await Promise.all([
+      win.webContents.getPrintersAsync(),
+      getOsDefaultPrinterName(),
+    ]);
+    return printers.map((p) => {
+      const display = p.displayName || p.name;
+      return {
+        name: p.name,
+        displayName: display,
+        isDefault: Boolean(p.isDefault) || (Boolean(osDefault) && (p.name === osDefault || display === osDefault)),
+        isVirtual: isVirtualPrinterName(p.name) || isVirtualPrinterName(display),
+        status: p.status,
+      };
+    });
   } catch {
     return [];
   }
+});
+
+ipcMain.handle('mark:get-printer-prefs', () => {
+  return loadMainPrinterPrefs();
+});
+
+ipcMain.handle('mark:record-printer-usage', (_event, opts) => {
+  return recordMainPrinterUsage(opts?.name, Boolean(opts?.incrementCount));
 });
 
 ipcMain.handle('mark:print', async (event, opts) => {
@@ -163,6 +278,9 @@ ipcMain.handle('mark:print', async (event, opts) => {
   };
   return new Promise((resolve) => {
     win.webContents.print(printOpts, (success, failureReason) => {
+      if (success && opts?.deviceName) {
+        recordMainPrinterUsage(String(opts.deviceName), true);
+      }
       resolve({ ok: success, reason: failureReason });
     });
   });

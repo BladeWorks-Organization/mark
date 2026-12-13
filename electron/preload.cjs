@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('markDesktop', {
   company: 'BladeWorks',
   appName: 'Mark',
   getPrinters: () => ipcRenderer.invoke('mark:get-printers'),
+  getPrinterPrefs: () => ipcRenderer.invoke('mark:get-printer-prefs'),
+  recordPrinterUsage: (name, incrementCount = true) =>
+    ipcRenderer.invoke('mark:record-printer-usage', { name, incrementCount }),
   print: (opts) => ipcRenderer.invoke('mark:print', opts),
   openPdfPreview: (title) => ipcRenderer.invoke('mark:open-pdf-preview', { title }),
   saveNativePdf: (title) => ipcRenderer.invoke('mark:save-native-pdf', { title }),

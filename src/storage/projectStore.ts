@@ -434,9 +434,50 @@ export function recordPrinterUsage(printerName: string, incrementCount = true): 
 }
 
 /**
- * Returns printers ordered by recent/most usage first, then OS default.
+ * Merges renderer localStorage printer history with Electron main-process history.
  */
-export function sortPrintersByPreference<T extends { name: string; isDefault?: boolean }>(
+export function mergePrinterPrefs(
+  local: PrinterPreferences,
+  remote?: Partial<PrinterPreferences> | null
+): PrinterPreferences {
+  if (!remote) return local;
+  const mergedCounts: Record<string, PrinterUsageEntry> = { ...local.usageCounts };
+  if (remote.usageCounts && typeof remote.usageCounts === 'object') {
+    for (const [name, entry] of Object.entries(remote.usageCounts)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const existing = mergedCounts[name];
+      const remoteCount = typeof entry.count === 'number' ? Math.max(0, entry.count) : 0;
+      const remoteTime = typeof entry.lastUsedAt === 'number' ? entry.lastUsedAt : 0;
+      if (!existing) {
+        mergedCounts[name] = { count: remoteCount, lastUsedAt: remoteTime };
+      } else {
+        mergedCounts[name] = {
+          count: Math.max(existing.count, remoteCount),
+          lastUsedAt: Math.max(existing.lastUsedAt, remoteTime),
+        };
+      }
+    }
+  }
+
+  const localLastTime = local.lastUsedPrinter ? (mergedCounts[local.lastUsedPrinter]?.lastUsedAt ?? 0) : 0;
+  const remoteLastTime = remote.lastUsedPrinter ? (mergedCounts[remote.lastUsedPrinter]?.lastUsedAt ?? 0) : 0;
+  const lastUsedPrinter =
+    remote.lastUsedPrinter && remoteLastTime >= localLastTime
+      ? remote.lastUsedPrinter
+      : local.lastUsedPrinter || remote.lastUsedPrinter;
+
+  return {
+    lastUsedPrinter,
+    usageCounts: mergedCounts,
+  };
+}
+
+/**
+ * Returns printers ordered by recent/most usage first, then OS default, then hardware over virtual.
+ */
+export function sortPrintersByPreference<
+  T extends { name: string; isDefault?: boolean; isVirtual?: boolean }
+>(
   printers: T[],
   prefs: PrinterPreferences = loadPrinterPrefs()
 ): T[] {
@@ -461,15 +502,21 @@ export function sortPrintersByPreference<T extends { name: string; isDefault?: b
       const bDef = b.p.isDefault ? 1 : 0;
       if (aDef !== bDef) return bDef - aDef;
 
+      const aPhysical = a.p.isVirtual ? 0 : 1;
+      const bPhysical = b.p.isVirtual ? 0 : 1;
+      if (aPhysical !== bPhysical) return bPhysical - aPhysical;
+
       return a.idx - b.idx;
     })
     .map((item) => item.p);
 }
 
 /**
- * Picks the recently used printer if present, otherwise the most used printer, OS default, or first available.
+ * Picks the recently used printer if present, otherwise most used, OS default, first physical printer, or first available.
  */
-export function selectPreferredPrinter<T extends { name: string; isDefault?: boolean }>(
+export function selectPreferredPrinter<
+  T extends { name: string; isDefault?: boolean; isVirtual?: boolean }
+>(
   printers: T[],
   prefs: PrinterPreferences = loadPrinterPrefs()
 ): string {
@@ -493,7 +540,10 @@ export function selectPreferredPrinter<T extends { name: string; isDefault?: boo
   if (bestName) return bestName;
 
   const def = printers.find((p) => p.isDefault);
-  return (def || printers[0]).name;
+  if (def) return def.name;
+
+  const physical = printers.find((p) => !p.isVirtual);
+  return (physical || printers[0]).name;
 }
 
 export function getDetectedSystemLocale(): string {

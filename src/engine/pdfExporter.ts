@@ -9,6 +9,7 @@ export interface DesktopPrinterInfo {
   name: string;
   displayName: string;
   isDefault: boolean;
+  isVirtual?: boolean;
   status?: number;
 }
 
@@ -29,6 +30,11 @@ declare global {
       company: string;
       appName: string;
       getPrinters?: () => Promise<DesktopPrinterInfo[]>;
+      getPrinterPrefs?: () => Promise<{
+        lastUsedPrinter?: string;
+        usageCounts: Record<string, { count: number; lastUsedAt: number }>;
+      }>;
+      recordPrinterUsage?: (name: string, incrementCount?: boolean) => Promise<unknown>;
       print: (opts?: DesktopPrintOptions) => Promise<{ ok: boolean; reason?: string }>;
       openPdfPreview?: (title: string) => Promise<{ ok: boolean; filePath?: string; reason?: string }>;
       saveNativePdf: (title: string) => Promise<{ canceled: boolean; filePath?: string }>;
