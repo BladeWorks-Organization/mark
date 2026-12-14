@@ -177,6 +177,33 @@ export function renderSectionToHtml(rawSection: string): string {
     }
   );
 
+  // 5c. Protect & render inline citation tags ([cite], [cite: 1, 2], [cite=1], [cite]...[/cite], [cite_start])
+  working = working.replace(/\[cite_(start|end)\]/gi, (_full, kind: string) => {
+    const cleanKind = kind.toLowerCase() === 'end' ? 'end' : 'start';
+    return stash(
+      `<span class="mark-cite-marker" data-cite-marker="${cleanKind}" contenteditable="false" aria-hidden="true"></span>`
+    );
+  });
+
+  working = working.replace(/\[cite\]((?:(?!\[\/?cite\])[\s\S])*?)\[\/cite\]/gi, (_full, inner: string) => {
+    const cleanInner = inner.trim();
+    return stash(`<cite class="mark-cite-text" data-cite-syntax="bbcode">${escapeHtml(cleanInner)}</cite>`);
+  });
+
+  working = working.replace(/\[cite\s*([:=])\s*([^\]]+?)\](?!\s*\()/gi, (_full, sep: string, rawVal: string) => {
+    const syntax = sep === '=' ? 'equals' : 'colon';
+    const val = rawVal.trim().replace(/^["']|["']$/g, '');
+    return stash(
+      `<sup class="mark-cite" data-cite="${escapeHtml(val)}" data-cite-syntax="${syntax}" contenteditable="false">[${escapeHtml(val)}]</sup>`
+    );
+  });
+
+  working = working.replace(/\[cite\](?!\s*\()/gi, () => {
+    return stash(
+      `<sup class="mark-cite mark-cite-bare" data-cite="" data-cite-syntax="bare" contenteditable="false">[cite]</sup>`
+    );
+  });
+
   // 6. Extended inline Markdown: ==highlight==
   working = working.replace(/==([^=\n]+)==/g, '<mark>$1</mark>');
 
@@ -215,6 +242,7 @@ export function renderSectionToHtml(rawSection: string): string {
       'sup',
       'sub',
       'kbd',
+      'cite',
       'figure',
       'figcaption',
       'details',
@@ -294,6 +322,9 @@ export function renderSectionToHtml(rawSection: string): string {
       'data-tab',
       'data-tab-count',
       'data-tab-width',
+      'data-cite',
+      'data-cite-syntax',
+      'data-cite-marker',
     ],
   });
 
@@ -327,6 +358,9 @@ function parseMarkdownInsideHtmlBlocks(html: string): string {
         child.classList.contains('mark-latex-inline') ||
         child.classList.contains('mark-field-chip') ||
         child.classList.contains('mark-tab') ||
+        child.classList.contains('mark-cite') ||
+        child.classList.contains('mark-cite-marker') ||
+        child.tagName === 'CITE' ||
         child.tagName === 'PRE' ||
         child.tagName === 'CODE' ||
         child.tagName.toUpperCase() === 'SVG'

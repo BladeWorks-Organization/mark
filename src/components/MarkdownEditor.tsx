@@ -588,6 +588,7 @@ export const MarkdownEditor = React.forwardRef<MarkdownHandle, MarkdownEditorPro
       { label: '<font>', code: '<font family="Arial" size="18pt" style="bold">Styled Heading</font>' },
       { label: 'CSS Box', code: '\n<div bgcolor="#F5F2EB" border-color="#14532D" border-radius="10px" padding="14px">\n  Callout text\n</div>\n' },
       { label: '$$LaTeX$$', code: '\n$$\n\\int_{a}^{b} f(x)\\,dx = F(b) - F(a)\n$$\n' },
+      { label: '[cite]', code: '[cite: 1]' },
       { label: 'Page X/Y', code: 'Page {{page}} of {{totalPages}}' },
     ];
 

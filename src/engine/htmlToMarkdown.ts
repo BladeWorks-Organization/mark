@@ -112,6 +112,26 @@ function serializeNode(node: Node, ctx: SerCtx): string {
     return attrs.length > 0 ? `<tab ${attrs.join(' ')}>` : '<tab>';
   }
 
+  // 4c. Citation markers ([cite], [cite: ...], [cite=...], [cite_start], <cite>...</cite>)
+  if (el.classList.contains('mark-cite-marker') || el.hasAttribute('data-cite-marker')) {
+    const kind = el.getAttribute('data-cite-marker') === 'end' ? 'end' : 'start';
+    return `[cite_${kind}]`;
+  }
+  if (el.classList.contains('mark-cite')) {
+    const syntax = el.getAttribute('data-cite-syntax') || 'colon';
+    const val = el.getAttribute('data-cite') || '';
+    if (syntax === 'bare' || !val) return '[cite]';
+    if (syntax === 'equals') return `[cite=${val}]`;
+    return `[cite: ${val}]`;
+  }
+  if (tag === 'CITE' || el.classList.contains('mark-cite-text')) {
+    const inner = serializeChildren(el, ctx);
+    if (el.getAttribute('data-cite-syntax') === 'bbcode') {
+      return `[cite]${inner}[/cite]`;
+    }
+    return `<cite>${inner}</cite>`;
+  }
+
   // 5. <font> tag or font-metadata element
   if (tag === 'FONT' || el.getAttribute('data-orig-tag') === 'font') {
     const attrs: string[] = [];

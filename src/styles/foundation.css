@@ -959,6 +959,39 @@ html[data-electron='true'][data-platform='darwin'] .title-bar {
   border-radius: 3px;
 }
 
+.doc-content cite,
+.doc-content .mark-cite-text {
+  font-style: italic;
+  color: #374151;
+}
+
+.doc-content .mark-cite {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74em;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: super;
+  margin: 0 1px;
+  padding: 1.5px 5px;
+  border-radius: 999px;
+  background: rgba(20, 83, 45, 0.09);
+  color: #14532D;
+  border: 1px solid rgba(20, 83, 45, 0.22);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.doc-content .mark-cite-bare {
+  background: rgba(180, 83, 9, 0.1);
+  color: #92400E;
+  border-color: rgba(180, 83, 9, 0.28);
+}
+
+.doc-content .mark-cite-marker {
+  display: none;
+}
+
 /* Interactive Chips inside WYSIWYG & Viewer */
 .mark-latex-inline {
   display: inline-block;
@@ -1104,6 +1137,13 @@ html[data-electron='true'][data-platform='darwin'] .title-bar {
     background: transparent !important;
     border: none !important;
     padding: 0 !important;
+    color: inherit !important;
+  }
+
+  .doc-content .mark-cite {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 1px !important;
     color: inherit !important;
   }
 }

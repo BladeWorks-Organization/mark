@@ -261,6 +261,9 @@ export function downloadStandaloneHtml(project: MarkProject, pages: PaginatedPag
     .doc-content pre { background: #18181b; color: #f4f4f5; padding: 12px; border-radius: 6px; overflow-x: auto; }
     .doc-content blockquote { border-left: 3.5px solid #14532d; background: #f6f5f0; padding: 8px 14px; margin: 0.8em 0; }
     .doc-content .mark-tab { display: inline-block; width: 2.5em; height: 1em; vertical-align: baseline; white-space: pre; }
+    .doc-content cite, .doc-content .mark-cite-text { font-style: italic; color: #374151; }
+    .doc-content .mark-cite { display: inline-flex; align-items: center; font-size: 0.74em; font-weight: 600; line-height: 1; vertical-align: super; margin: 0 1px; padding: 1.5px 5px; border-radius: 999px; background: rgba(20, 83, 45, 0.09); color: #14532D; border: 1px solid rgba(20, 83, 45, 0.22); }
+    .doc-content .mark-cite-marker { display: none; }
     @media print {
       body { background: #fff; padding: 0; }
       .sheet { margin: 0; box-shadow: none; }

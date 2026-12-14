@@ -212,7 +212,7 @@ export const WysiwygEditor = React.forwardRef<WysiwygHandle, WysiwygEditorProps>
       // If user backspaced all visible text and no special nodes remain, clear empty formatting wrappers
       const hasVisibleText = Boolean((el.textContent || '').replace(/\u200B/g, '').trim());
       const hasRichBlocks = Boolean(
-        el.querySelector('img, svg, table, hr, .mark-tab, .mark-latex-inline, .mark-latex-block, .mark-field-chip, .mark-page-break')
+        el.querySelector('img, svg, table, hr, .mark-tab, .mark-cite, .mark-cite-text, cite, .mark-latex-inline, .mark-latex-block, .mark-field-chip, .mark-page-break')
       );
       if (!hasVisibleText && !hasRichBlocks && !el.querySelector('font[data-explicit-empty="true"]')) {
         if (el.innerHTML !== '' && el.innerHTML !== '<p><br></p>') {
@@ -810,7 +810,7 @@ export const WysiwygEditor = React.forwardRef<WysiwygHandle, WysiwygEditorProps>
       if (
         mediaEl &&
         editorRef.current?.contains(mediaEl) &&
-        !mediaEl.closest('.mark-latex-inline, .mark-latex-block, .mark-field-chip')
+        !mediaEl.closest('.mark-latex-inline, .mark-latex-block, .mark-field-chip, .mark-cite')
       ) {
         selectMediaElement(mediaEl);
         return;
@@ -929,7 +929,7 @@ export const WysiwygEditor = React.forwardRef<WysiwygHandle, WysiwygEditorProps>
       if (
         mediaEl &&
         editorRef.current?.contains(mediaEl) &&
-        !mediaEl.closest('.mark-latex-inline, .mark-latex-block, .mark-field-chip')
+        !mediaEl.closest('.mark-latex-inline, .mark-latex-block, .mark-field-chip, .mark-cite')
       ) {
         e.preventDefault();
         selectMediaElement(mediaEl);
